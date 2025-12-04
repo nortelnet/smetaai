@@ -1,0 +1,89 @@
+import uvicorn
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import List
+import random
+import time
+
+app = FastAPI()
+
+# !!! ВАЖНО: Разрешаем Tilda обращаться к нашему серверу
+# В продакшене вместо "*" укажите домен вашего сайта на Tilda
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# --- Модели данных ---
+class EstimateItem(BaseModel):
+    code: str
+    name: str
+    unit: str
+    quantity: float
+    price: float
+    total: float
+
+class ResponseData(BaseModel):
+    project_name: str
+    total_sum: float
+    items: List[EstimateItem]
+
+# --- Логика (Эмуляция умного парсинга) ---
+@app.post("/api/process-drawing", response_model=ResponseData)
+async def process_drawing(file: UploadFile = File(...)):
+    # 1. Проверка формата
+    if not file.filename.lower().endswith(('.pdf', '.dwg', '.dxf')):
+        raise HTTPException(status_code=400, detail="Только файлы PDF, DWG или DXF")
+    
+    # 2. Имитация задержки "тяжелого" анализа (2 секунды)
+    time.sleep(2)
+    
+    # 3. Здесь должен быть реальный код парсинга (ezdxf/cv2)
+    # Для демонстрации генерируем данные, похожие на правду
+    
+    items = [
+        EstimateItem(
+            code="ФЕР08-02-001-01",
+            name="Кладка стен кирпичных наружных",
+            unit="м3",
+            quantity=random.randint(50, 150),
+            price=5400.00,
+            total=0
+        ),
+        EstimateItem(
+            code="ФЕР15-01-047-01",
+            name="Облицовка стен плиткой",
+            unit="100 м2",
+            quantity=random.randint(2, 10),
+            price=45000.00,
+            total=0
+        ),
+        EstimateItem(
+            code="ФЕР09-03-002-01",
+            name="Монтаж металлоконструкций каркаса",
+            unit="т",
+            quantity=random.uniform(1.5, 5.0),
+            price=85000.00,
+            total=0
+        )
+    ]
+    
+    # Считаем итоги
+    total_sum = 0
+    for item in items:
+        item.total = round(item.quantity * item.price, 2)
+        total_sum += item.total
+        
+    return ResponseData(
+        project_name=f"Смета по чертежу: {file.filename}",
+        total_sum=total_sum,
+        items=items
+    )
+
+if __name__ == "__main__":
+    # Запуск сервера
+    uvicorn.run(app, host="0.0.0.0", port=8000)
